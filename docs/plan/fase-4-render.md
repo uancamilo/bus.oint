@@ -27,7 +27,7 @@ Esta fase la hacen dos personas: Antigravity escribe los archivos, y Juan Camilo
 2. **README de la raíz:** reemplázalo por uno que explique qué es bus.point, el enlace a la app publicada (déjalo como `<URL>`, Juan Camilo lo completa), cómo correrlo en local (backend y app) y cómo desplegarlo. Conserva los créditos del equipo y del README actual, incluido Paolo por el diseño de la UI.
 
 3. **`docs/presentacion.md`:** guion para el día de la presentación, con:
-   - **Antes de empezar (10 min antes):** abrir la URL para despertar el servicio (tarda cerca de 1 min) y dejar una pestaña abierta en el proyector, porque los mensajes del WebSocket mantienen el servicio despierto. Hacer las búsquedas del guion una vez para que queden en caché.
+   - **Antes de empezar (10 min antes):** abrir la URL para despertar el servicio (puede tardar 1 o 2 min: Render arranca la instancia y el servidor tarda unos 40 s en arrancar con 0.1 CPU) y dejar una pestaña abierta en el proyector, porque los mensajes del WebSocket mantienen el servicio despierto. Hacer las búsquedas del guion una vez para que queden en caché.
    - **Guion de prueba para los usuarios**, en 3 o 4 pasos: escanear el QR, buscar su ruta, tocar un bus, "Seguir bus" y "Cómo llegar".
    - **Plan B:** si Render falla, correr el backend en el portátil (`server/README.md`) con los celulares en la zona Wi-Fi de un celular.
    - **Plan C:** si falla la app, usar `/demo`.
@@ -51,6 +51,7 @@ Claude los comprueba en la auditoría:
 - [ ] El navegador pide la ubicación y, al aceptar, el mapa la muestra (en HTTPS funciona).
 - [ ] Los buses se mueven (`wss://` funciona a través de Render).
 - [ ] Con el servicio dormido, la primera visita despierta el servicio en menos de 2 minutos.
+- [ ] El bundle de la app llega comprimido (`content-encoding: br` o `gzip`). Sin comprimir pesa 1,1 MB; con gzip, unos 300 KB. Render comprime en su borde, pero hay que confirmarlo; si no lo hace, se generan archivos precomprimidos en la imagen.
 - [ ] El QR abre la URL correcta.
 - [ ] `docs/presentacion.md` existe y está completo.
 
