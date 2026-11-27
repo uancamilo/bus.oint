@@ -69,6 +69,7 @@ Claude los comprueba en la auditoría:
 - [ ] `docker run --rm --cpus=0.1 --memory=512m -p 3000:10000 bus-point` responde `GET /health` con 200 en **menos de 60 s** desde que arranca.
 - [ ] En `http://localhost:3000`, la app web carga, se puede seguir una ruta y los buses se mueven. `/demo` y `/docs` siguen funcionando.
 - [ ] Al recargar en una ruta de la app, se sirve `index.html` y no un 404.
+- [ ] El bundle de la imagen no contiene `localhost:3000`, es decir, no se coló un `.env.local` (`docker run --rm bus-point sh -c "grep -rl localhost:3000 /app/dist || echo limpio"`).
 - [ ] Con 0.1 CPU, `docker stats` muestra menos de 400 MB de memoria con la app abierta en dos pestañas.
 - [ ] `cd server && npm test && npm run typecheck` pasan.
 - [ ] `npm run dev` en `server/`, sin `dist/`, sigue funcionando como antes (`/` redirige a `/demo`).
