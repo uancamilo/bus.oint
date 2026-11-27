@@ -167,10 +167,17 @@ export function BusMap({
   onSelectBus,
 }: BusMapProps) {
   const mapRef = useRef<MapView | null>(null);
+  const lastAppliedNonceRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (!camera || !mapRef.current) {
       return;
+    }
+    if (camera.nonce !== 0) {
+      if (lastAppliedNonceRef.current === camera.nonce) {
+        return;
+      }
+      lastAppliedNonceRef.current = camera.nonce;
     }
     const delta = zoomToDelta(camera.zoom);
     mapRef.current.animateToRegion(

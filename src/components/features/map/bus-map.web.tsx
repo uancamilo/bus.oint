@@ -116,6 +116,7 @@ function createBusDivIcon(
 
 function CameraController({ camera }: { camera: MapCameraTarget | null }) {
   const map = useMap();
+  const lastAppliedNonceRef = useRef<number | null>(null);
 
   useEffect(() => {
     const container = map.getContainer();
@@ -134,6 +135,12 @@ function CameraController({ camera }: { camera: MapCameraTarget | null }) {
   useEffect(() => {
     if (!camera) {
       return;
+    }
+    if (camera.nonce !== 0) {
+      if (lastAppliedNonceRef.current === camera.nonce) {
+        return;
+      }
+      lastAppliedNonceRef.current = camera.nonce;
     }
     map.setView([camera.lat, camera.lng], camera.zoom, { animate: true, duration: 0.6 });
   }, [camera, map]);

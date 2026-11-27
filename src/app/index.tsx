@@ -42,12 +42,34 @@ export default function HomeScreen() {
   const [selectedBusId, setSelectedBusId] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
   const [manualCamera, setManualCamera] = useState<MapCameraTarget | null>(null);
+  const [headerBottom, setHeaderBottom] = useState<number | null>(null);
 
   const cameraNonceRef = useRef(1);
   const inFlightDetailsRef = useRef<Set<string>>(new Set());
+  const selectedBusIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    selectedBusIdRef.current = selectedBusId;
+  }, [selectedBusId]);
+
+  const handleLiveBusesUpdate = useCallback((visibleByRoute: Record<string, BusState[]>) => {
+    const activeId = selectedBusIdRef.current;
+    if (!activeId) {
+      return;
+    }
+    const stillVisible = Object.values(visibleByRoute).some((list) =>
+      list.some((bus) => bus.id === activeId)
+    );
+    if (!stillVisible) {
+      setSelectedBusId(null);
+      setIsFollowing(false);
+    }
+  }, []);
 
   const { location: userLocation, hasRealLocation } = useUserLocation();
-  const { busesByRoute, status: wsStatus } = useLiveBuses(followedRouteIds);
+  const { busesByRoute, status: wsStatus } = useLiveBuses(followedRouteIds, {
+    onBusesUpdate: handleLiveBusesUpdate,
+  });
 
   useEffect(() => {
     let active = true;
@@ -144,7 +166,7 @@ export default function HomeScreen() {
         const currentSelected = Object.values(busesByRoute)
           .flat()
           .find((bus) => bus.id === selectedBusId);
-        if (currentSelected?.routeId === routeId) {
+        if (currentSelected?.routeId === routeId || selectedBusId.startsWith(`${routeId}-`)) {
           setSelectedBusId(null);
           setIsFollowing(false);
         }
@@ -236,7 +258,10 @@ export default function HomeScreen() {
     return manualCamera;
   }, [isFollowing, manualCamera, selectedBus]);
 
-  const sideControlTop = Math.max(insets.top + 148, 152) + (wsStatus === 'reconnecting' ? 52 : 0);
+  const sideControlTop =
+    headerBottom !== null
+      ? headerBottom + 10
+      : Math.max(insets.top + 148, 152) + (wsStatus === 'reconnecting' ? 52 : 0);
 
   return (
     <View style={[styles.container, isDarkMode && styles.containerDark]}>
@@ -267,6 +292,7 @@ export default function HomeScreen() {
         onRemoveRoute={handleRemoveRoute}
         onRecenter={handleRecenter}
         onRetryRoutes={handleRetryRoutes}
+        onHeaderHeightChange={setHeaderBottom}
       />
 
       <View style={[styles.sideControls, { top: sideControlTop }]}>

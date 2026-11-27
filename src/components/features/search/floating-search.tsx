@@ -35,6 +35,7 @@ export interface FloatingSearchProps {
   onRemoveRoute: (routeId: string) => void;
   onRecenter: () => void;
   onRetryRoutes: () => void;
+  onHeaderHeightChange?: (height: number) => void;
 }
 
 const MAX_VISIBLE_RESULTS = 30;
@@ -51,6 +52,7 @@ export function FloatingSearch({
   onRemoveRoute,
   onRecenter,
   onRetryRoutes,
+  onHeaderHeightChange,
 }: FloatingSearchProps) {
   const insets = useSafeAreaInsets();
   const [searchTerm, setSearchTerm] = useState('');
@@ -91,7 +93,7 @@ export function FloatingSearch({
     const demoUrl = `${API_URL}/demo`;
     if (Platform.OS === 'web') {
       if (typeof window !== 'undefined') {
-        window.location.assign(demoUrl);
+        window.open(demoUrl, '_blank', 'noopener');
       }
       return;
     }
@@ -117,95 +119,129 @@ export function FloatingSearch({
   return (
     <View style={[styles.floatingContainer, { top: topOffset }]} pointerEvents="box-none">
       <View
-        style={[
-          styles.searchCard,
-          { backgroundColor: palette.cardBg, borderColor: palette.border },
-        ]}
+        style={styles.topStack}
+        pointerEvents="box-none"
+        onLayout={(event) => {
+          onHeaderHeightChange?.(topOffset + event.nativeEvent.layout.height);
+        }}
       >
-        <View style={styles.inputRow}>
-          <View style={[styles.logoBadge, { backgroundColor: palette.logoBg }]}>
-            <FontAwesome5 name="bus-alt" size={16} color={palette.logoIcon} />
-          </View>
+        <View
+          style={[
+            styles.searchCard,
+            { backgroundColor: palette.cardBg, borderColor: palette.border },
+          ]}
+        >
+          <View style={styles.inputRow}>
+            <View style={[styles.logoBadge, { backgroundColor: palette.logoBg }]}>
+              <FontAwesome5 name="bus-alt" size={16} color={palette.logoIcon} />
+            </View>
 
-          <View style={[styles.inputWrapper, { backgroundColor: palette.inputBg }]}>
-            <Ionicons name="search" size={18} color={palette.mutedText} style={styles.searchIcon} />
-            <TextInput
-              style={[styles.textInput, { color: palette.primaryText }]}
-              placeholder="Busca tu ruta: 190, Laureles…"
-              placeholderTextColor={palette.mutedText}
-              value={searchTerm}
-              onChangeText={setSearchTerm}
-              accessibilityLabel="Buscar ruta por código o nombre"
-              returnKeyType="search"
-              autoCorrect={false}
-            />
-            {searchTerm.length > 0 ? (
-              <Pressable
-                onPress={() => setSearchTerm('')}
-                style={styles.iconActionBtn}
-                accessibilityRole="button"
-                accessibilityLabel="Limpiar búsqueda"
-              >
-                <Ionicons name="close-circle" size={20} color={palette.mutedText} />
-              </Pressable>
-            ) : null}
-          </View>
+            <View style={[styles.inputWrapper, { backgroundColor: palette.inputBg }]}>
+              <Ionicons
+                name="search"
+                size={18}
+                color={palette.mutedText}
+                style={styles.searchIcon}
+              />
+              <TextInput
+                style={[styles.textInput, { color: palette.primaryText }]}
+                placeholder="Busca tu ruta: 190, Laureles…"
+                placeholderTextColor={palette.mutedText}
+                value={searchTerm}
+                onChangeText={setSearchTerm}
+                accessibilityLabel="Buscar ruta por código o nombre"
+                returnKeyType="search"
+                autoCorrect={false}
+              />
+              {searchTerm.length > 0 ? (
+                <Pressable
+                  onPress={() => setSearchTerm('')}
+                  style={styles.iconActionBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel="Limpiar búsqueda"
+                >
+                  <Ionicons name="close-circle" size={20} color={palette.mutedText} />
+                </Pressable>
+              ) : null}
+            </View>
 
-          <Pressable
-            onPress={onRecenter}
-            style={({ pressed }) => [
-              styles.recenterBtn,
-              { backgroundColor: palette.inputBg },
-              pressed && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="Recentrar mapa"
-          >
-            <Ionicons name="locate" size={20} color={palette.primaryText} />
-          </Pressable>
-        </View>
-
-        {loadingRoutes ? (
-          <View style={[styles.statusRow, { borderTopColor: palette.divider }]}>
-            <ActivityIndicator size="small" color={palette.accent} />
-            <Text style={[styles.statusText, { color: palette.secondaryText }]}>
-              Cargando rutas de Medellín…
-            </Text>
-          </View>
-        ) : routesError ? (
-          <View style={[styles.statusRow, { borderTopColor: palette.divider }]}>
-            <Text style={[styles.errorText, { color: palette.dangerText }]} numberOfLines={2}>
-              {routesError}
-            </Text>
             <Pressable
-              onPress={onRetryRoutes}
-              style={[styles.retryBtn, { backgroundColor: palette.inputBg }]}
+              onPress={onRecenter}
+              style={({ pressed }) => [
+                styles.recenterBtn,
+                { backgroundColor: palette.inputBg },
+                pressed && styles.pressed,
+              ]}
               accessibilityRole="button"
+              accessibilityLabel="Recentrar mapa"
             >
-              <Text style={[styles.retryText, { color: palette.primaryText }]}>Reintentar</Text>
+              <Ionicons name="locate" size={20} color={palette.primaryText} />
             </Pressable>
           </View>
-        ) : (
-          <View style={[styles.chipsRow, { borderTopColor: palette.divider }]}>
-            {followedRoutes.length === 0 ? (
-              <Text style={[styles.guideText, { color: palette.secondaryText }]} numberOfLines={1}>
-                Busca tu ruta: 190, Laureles…
-              </Text>
-            ) : (
-              <>
-                <View style={[styles.liveIndicator, { backgroundColor: palette.liveBg }]}>
-                  <View style={styles.liveDot} />
-                  <Text style={[styles.liveText, { color: palette.liveText }]}>
-                    {activeBusesCount}
-                  </Text>
-                </View>
 
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chipsScroll}
-                  style={styles.chipsScrollView}
+          {loadingRoutes ? (
+            <View style={[styles.statusRow, { borderTopColor: palette.divider }]}>
+              <ActivityIndicator size="small" color={palette.accent} />
+              <Text style={[styles.statusText, { color: palette.secondaryText }]}>
+                Cargando rutas de Medellín…
+              </Text>
+            </View>
+          ) : routesError ? (
+            <View style={[styles.statusRow, { borderTopColor: palette.divider }]}>
+              <Text style={[styles.errorText, { color: palette.dangerText }]} numberOfLines={2}>
+                {routesError}
+              </Text>
+              <Pressable
+                onPress={onRetryRoutes}
+                style={[styles.retryBtn, { backgroundColor: palette.inputBg }]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.retryText, { color: palette.primaryText }]}>Reintentar</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              <View style={[styles.actionsRow, { borderTopColor: palette.divider }]}>
+                {followedRoutes.length === 0 ? (
+                  <Text
+                    style={[styles.guideText, { color: palette.secondaryText }]}
+                    numberOfLines={1}
+                  >
+                    Busca tu ruta: 190, Laureles…
+                  </Text>
+                ) : (
+                  <View style={styles.liveSummary}>
+                    <View style={[styles.liveIndicator, { backgroundColor: palette.liveBg }]}>
+                      <View style={styles.liveDot} />
+                      <Text style={[styles.liveText, { color: palette.liveText }]}>
+                        {activeBusesCount} en vivo
+                      </Text>
+                    </View>
+                    <Text style={[styles.routesCountText, { color: palette.mutedText }]}>
+                      {followedRoutes.length}/{MAX_FOLLOWED_ROUTES} rutas
+                    </Text>
+                  </View>
+                )}
+
+                <Pressable
+                  onPress={handleOpenTripPlanner}
+                  style={({ pressed }) => [
+                    styles.plannerBtn,
+                    { backgroundColor: palette.plannerBg },
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="link"
+                  accessibilityLabel="Cómo llegar"
                 >
+                  <Ionicons name="map-outline" size={15} color={palette.plannerText} />
+                  <Text style={[styles.plannerText, { color: palette.plannerText }]}>
+                    Cómo llegar
+                  </Text>
+                </Pressable>
+              </View>
+
+              {followedRoutes.length > 0 ? (
+                <View style={styles.chipsWrap}>
                   {followedRoutes.map(({ route, color }) => (
                     <View key={route.id} style={[styles.chip, { backgroundColor: color }]}>
                       <Text style={styles.chipCode} numberOfLines={1}>
@@ -227,41 +263,27 @@ export function FloatingSearch({
                       </Pressable>
                     </View>
                   ))}
-                </ScrollView>
-              </>
-            )}
-
-            <Pressable
-              onPress={handleOpenTripPlanner}
-              style={({ pressed }) => [
-                styles.plannerBtn,
-                { backgroundColor: palette.plannerBg },
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="link"
-              accessibilityLabel="Cómo llegar"
-            >
-              <Ionicons name="map-outline" size={15} color={palette.plannerText} />
-              <Text style={[styles.plannerText, { color: palette.plannerText }]}>Cómo llegar</Text>
-            </Pressable>
-          </View>
-        )}
-      </View>
-
-      {wsStatus === 'reconnecting' ? (
-        <View
-          style={[
-            styles.reconnectBanner,
-            { backgroundColor: palette.warningBg, borderColor: palette.warningBorder },
-          ]}
-          accessibilityRole="alert"
-        >
-          <Ionicons name="cloud-offline-outline" size={16} color={palette.warningText} />
-          <Text style={[styles.reconnectText, { color: palette.warningText }]}>
-            Sin conexión con el servidor. Reintentando…
-          </Text>
+                </View>
+              ) : null}
+            </>
+          )}
         </View>
-      ) : null}
+
+        {wsStatus === 'reconnecting' ? (
+          <View
+            style={[
+              styles.reconnectBanner,
+              { backgroundColor: palette.warningBg, borderColor: palette.warningBorder },
+            ]}
+            accessibilityRole="alert"
+          >
+            <Ionicons name="cloud-offline-outline" size={16} color={palette.warningText} />
+            <Text style={[styles.reconnectText, { color: palette.warningText }]}>
+              Sin conexión con el servidor. Reintentando…
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
       {searchTerm.trim().length > 0 ? (
         <View
@@ -403,6 +425,9 @@ const styles = StyleSheet.create({
     zIndex: 100,
     gap: 8,
   },
+  topStack: {
+    gap: 8,
+  },
   searchCard: {
     borderRadius: 20,
     padding: 10,
@@ -488,14 +513,25 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  chipsRow: {
+  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
     marginTop: 8,
     paddingTop: 8,
     borderTopWidth: 1,
     minHeight: 44,
+  },
+  liveSummary: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  routesCountText: {
+    fontSize: 12,
+    fontWeight: '600',
   },
   guideText: {
     flex: 1,
@@ -505,10 +541,10 @@ const styles = StyleSheet.create({
   liveIndicator: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     height: 32,
     borderRadius: 10,
-    gap: 4,
+    gap: 5,
   },
   liveDot: {
     width: 7,
@@ -520,14 +556,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
-  chipsScrollView: {
-    flex: 1,
-  },
-  chipsScroll: {
+  chipsWrap: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: 6,
-    paddingRight: 4,
+    marginTop: 8,
   },
   chip: {
     flexDirection: 'row',
