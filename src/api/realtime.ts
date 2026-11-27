@@ -14,6 +14,7 @@ const MAX_RECONNECT_DELAY_MS = 15_000;
 const DEFAULT_MAX_ROUTES = 20;
 const DEFAULT_TICK_MS = 1_000;
 const MIN_STALE_TIMEOUT_MS = 10_000;
+const KEEPALIVE_SUBSCRIBE_INTERVAL_MS = 5 * 60_000;
 
 export interface RealtimeConnectionOptions {
   url?: string;
@@ -133,6 +134,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
   let reconnectAttempt = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
   let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
+  let keepAliveTimer: ReturnType<typeof setInterval> | null = null;
   let maxRoutes = DEFAULT_MAX_ROUTES;
   let tickMs = DEFAULT_TICK_MS;
   let lastMessageAt = 0;
@@ -163,7 +165,15 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
     }
   };
 
+  const clearKeepAliveTimer = (): void => {
+    if (keepAliveTimer !== null) {
+      clearInterval(keepAliveTimer);
+      keepAliveTimer = null;
+    }
+  };
+
   const detachAndCloseSocket = (): void => {
+    clearKeepAliveTimer();
     if (!socket) {
       return;
     }
@@ -197,7 +207,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
     }, getStaleLimitMs());
   };
 
-  const sendSubscribe = (): void => {
+  const sendSubscribe = (resetStaleClock = true): void => {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return;
     }
@@ -207,11 +217,29 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
     };
     socket.send(JSON.stringify(payload));
     if (payload.routeIds.length > 0) {
-      lastMessageAt = Date.now();
-      resetWatchdog();
+      if (resetStaleClock) {
+        lastMessageAt = Date.now();
+        resetWatchdog();
+      } else if (watchdogTimer === null) {
+        resetWatchdog();
+      }
     } else {
       clearWatchdogTimer();
     }
+  };
+
+  const startKeepAliveTimer = (): void => {
+    clearKeepAliveTimer();
+    if (closed || KEEPALIVE_SUBSCRIBE_INTERVAL_MS <= 0) {
+      return;
+    }
+    keepAliveTimer = setInterval(() => {
+      if (closed || !socket || socket.readyState !== WebSocket.OPEN || !receivedWelcome) {
+        clearKeepAliveTimer();
+        return;
+      }
+      sendSubscribe(false);
+    }, KEEPALIVE_SUBSCRIBE_INTERVAL_MS);
   };
 
   const scheduleReconnect = (): void => {
@@ -219,6 +247,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
       return;
     }
     clearWatchdogTimer();
+    clearKeepAliveTimer();
     setStatus('reconnecting');
     const delayMs = Math.min(
       INITIAL_RECONNECT_DELAY_MS * 2 ** reconnectAttempt,
@@ -236,6 +265,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
       return;
     }
     clearWatchdogTimer();
+    clearKeepAliveTimer();
     receivedWelcome = false;
 
     let ws: WebSocket;
@@ -287,6 +317,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
         if (desiredRouteIds.length > 0) {
           sendSubscribe();
         }
+        startKeepAliveTimer();
         return;
       }
 
@@ -309,6 +340,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
         socket = null;
       }
       clearWatchdogTimer();
+      clearKeepAliveTimer();
       if (!closed) {
         scheduleReconnect();
       }
@@ -356,6 +388,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
       appStateSubscription.remove();
       clearReconnectTimer();
       clearWatchdogTimer();
+      clearKeepAliveTimer();
       detachAndCloseSocket();
       setStatus('closed');
     },
