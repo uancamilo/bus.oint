@@ -1,4 +1,8 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
 import cors from '@fastify/cors';
+import fastifyStatic from '@fastify/static';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
@@ -19,6 +23,22 @@ import { DEFAULT_PLANNER, TripPlanner, type PlannerConfig } from './planner/trip
 import { RealtimeHub } from './realtime/realtime-hub.ts';
 import { BusSimulator, type Clock, type SimulationConfig } from './simulation/bus-simulator.ts';
 
+const API_PREFIXES = [
+  '/rutas',
+  '/paradas',
+  '/viajes',
+  '/lugares',
+  '/tiempo-real',
+  '/health',
+  '/docs',
+  '/demo',
+] as const;
+
+function isApiPath(rawUrl: string): boolean {
+  const pathname = rawUrl.split('?')[0] ?? rawUrl;
+  return API_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
 export interface AppOptions {
   network: NetworkRepository;
   simulation?: SimulationConfig;
@@ -30,6 +50,8 @@ export interface AppOptions {
   places?: PlaceSearchService;
   planner?: Partial<PlannerConfig>;
   logger?: FastifyServerOptions['logger'];
+  /** Carpeta de la app web exportada (`dist/`). Si tiene `index.html`, se sirve en `/`. */
+  webDistDir?: string;
 }
 
 export const DEFAULT_SIMULATION: SimulationConfig = { spacingM: 2000, speedKmh: 18 };
@@ -43,6 +65,7 @@ export async function buildApp({
   places,
   planner: plannerConfig,
   logger = false,
+  webDistDir,
 }: AppOptions) {
   const app = Fastify({ logger }).withTypeProvider<TypeBoxTypeProvider>();
   const simulator = new BusSimulator(network, simulation, clock);
@@ -51,6 +74,8 @@ export async function buildApp({
   const planner = new TripPlanner(network, simulator, { ...DEFAULT_PLANNER, ...plannerConfig });
   const placeSearch =
     places ?? new PlaceSearchService([], network, new SqliteGeocodeCache(':memory:'), null);
+
+  const hasWebApp = Boolean(webDistDir && existsSync(path.join(webDistDir, 'index.html')));
 
   // Prototipo en red local: se acepta cualquier origen (Expo web, Swagger, herramientas).
   await app.register(cors, { origin: true });
@@ -84,7 +109,34 @@ export async function buildApp({
   await app.register(tripRoutes, { planner });
   await app.register(placeRoutes, { places: placeSearch });
   await app.register(realtimeRoutes, { hub });
-  await app.register(demoRoutes);
+  await app.register(demoRoutes, { redirectRoot: !hasWebApp });
+
+  if (hasWebApp && webDistDir) {
+    await app.register(fastifyStatic, {
+      root: webDistDir,
+      prefix: '/',
+      setHeaders: (reply, filePath) => {
+        const normalized = filePath.split(path.sep).join('/');
+        if (normalized.includes('/_expo/static/')) {
+          reply.header('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (normalized.endsWith('/index.html')) {
+          reply.header('Cache-Control', 'no-cache');
+        }
+      },
+    });
+
+    app.setNotFoundHandler((request, reply) => {
+      const accept = String(request.headers.accept ?? '');
+      if (request.method === 'GET' && accept.includes('text/html') && !isApiPath(request.url)) {
+        reply.header('Cache-Control', 'no-cache');
+        return reply.sendFile('index.html');
+      }
+      return reply.code(404).send({
+        error: 'not_found',
+        message: `No existe ${request.method} ${request.url}`,
+      });
+    });
+  }
 
   return app;
 }

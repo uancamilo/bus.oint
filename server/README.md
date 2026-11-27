@@ -152,9 +152,27 @@ Por variables de entorno, todas opcionales:
 | `MAX_WALK_M`        | `500`                         | Distancia máxima a pie hasta una parada                   |
 | `NOMINATIM_ENABLED` | `true`                        | `false` = sin búsquedas en OpenStreetMap                  |
 | `DB_FILE`           | `server/var/bus-point.sqlite` | Base SQLite (caché)                                       |
+| `WEB_DIST_DIR`      | `../dist`                     | Carpeta con la app web exportada (`expo export -p web`)   |
 | `LOG_LEVEL`         | `info`                        | Nivel de los registros                                    |
 
 Ejemplo: `BUS_SPEED_KMH=30 npm run dev`.
+
+## Docker
+
+Desde la raíz del repositorio se puede construir una imagen que sirve la app web, la API, el WebSocket, `/demo` y `/docs` en una sola URL:
+
+```bash
+docker build -t bus-point .
+docker run --rm -p 3000:10000 bus-point
+```
+
+Para probarla con los recursos del plan gratuito de Render (0.1 CPU y 512 MB de RAM):
+
+```bash
+docker run --rm --cpus=0.1 --memory=512m -p 3000:10000 bus-point
+```
+
+Luego abre `http://localhost:3000` (app web), `http://localhost:3000/demo` y `http://localhost:3000/docs`.
 
 ## Datos y licencias
 

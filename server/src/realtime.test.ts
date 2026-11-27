@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 
-import { buildApp } from './app.ts';
+import { buildApp, DEFAULT_SIMULATION } from './app.ts';
 import { config } from './config.ts';
 import { InMemoryNetworkStore } from './network/network-store.ts';
+import { RealtimeHub, type RealtimeSocket } from './realtime/realtime-hub.ts';
+import { BusSimulator } from './simulation/bus-simulator.ts';
 
 const network = InMemoryNetworkStore.fromFile(config.networkFile);
 const NOW = 1_800_000_000_000;
@@ -86,7 +88,7 @@ describe('WebSocket /tiempo-real', () => {
       {},
       {
         onInit: (socket) =>
-          socket.on('message', (data) => {
+          socket.on('message', (data: unknown) => {
             messages.push(JSON.parse(String(data)));
             waiters.splice(0).forEach((wake) => wake());
           }),
@@ -140,6 +142,61 @@ describe('WebSocket /tiempo-real', () => {
       assert.match(String((await next('error')).message), /Máximo 20/);
     } finally {
       ws.terminate();
+    }
+  });
+
+  it('cierra sockets muertos que no responden al ping y conserva los activos', async () => {
+    const simulator = new BusSimulator(network, DEFAULT_SIMULATION, () => NOW);
+    const hub = new RealtimeHub(simulator, 1000, 25);
+
+    const makeMockSocket = (autoPong: boolean) => {
+      const listeners = new Map<string, ((...args: unknown[]) => void)[]>();
+      let terminated = false;
+      let pingCount = 0;
+      const socket: RealtimeSocket = {
+        get readyState() {
+          return terminated ? 3 : 1;
+        },
+        send() {},
+        ping() {
+          pingCount += 1;
+          if (autoPong) {
+            listeners.get('pong')?.forEach((fn) => fn());
+          }
+        },
+        terminate() {
+          terminated = true;
+          listeners.get('close')?.forEach((fn) => fn());
+        },
+        on(event: 'message' | 'close' | 'pong', listener: (...args: unknown[]) => void) {
+          const list = listeners.get(event) ?? [];
+          list.push(listener);
+          listeners.set(event, list);
+        },
+      };
+      return {
+        socket,
+        isTerminated: () => terminated,
+        getPingCount: () => pingCount,
+      };
+    };
+
+    const alive = makeMockSocket(true);
+    const dead = makeMockSocket(false);
+
+    try {
+      hub.connect(alive.socket);
+      hub.connect(dead.socket);
+      assert.equal(hub.clientCount, 2);
+
+      await new Promise((resolve) => setTimeout(resolve, 90));
+
+      assert.equal(dead.isTerminated(), true);
+      assert.equal(alive.isTerminated(), false);
+      assert.ok(alive.getPingCount() >= 2);
+      assert.equal(hub.clientCount, 1);
+    } finally {
+      hub.close();
     }
   });
 });

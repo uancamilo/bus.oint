@@ -35,4 +35,6 @@ export const config = {
   dbFile: process.env.DB_FILE ?? path.resolve(SERVER_ROOT, 'var/bus-point.sqlite'),
   /** `false` desactiva la búsqueda en OpenStreetMap (modo sin internet). */
   nominatimEnabled: process.env.NOMINATIM_ENABLED !== 'false',
+  /** Carpeta con la app web exportada (`npx expo export -p web`). */
+  webDistDir: process.env.WEB_DIST_DIR ?? path.resolve(SERVER_ROOT, '../dist'),
 };

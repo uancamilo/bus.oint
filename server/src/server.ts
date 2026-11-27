@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
+import path from 'node:path';
 
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
@@ -22,6 +24,7 @@ const app = await buildApp({
   simulation: config.simulation,
   tickMs: config.tickMs,
   logger: { level: config.logLevel },
+  webDistDir: config.webDistDir,
 });
 
 await app.listen({ host: config.host, port: config.port });
@@ -34,6 +37,7 @@ function lanAddresses(): string[] {
     .map((iface) => iface!.address);
 }
 
+const hasWebApp = existsSync(path.join(config.webDistDir, 'index.html'));
 const urls = [
   `http://localhost:${config.port}`,
   ...lanAddresses().map((ip) => `http://${ip}:${config.port}`),
@@ -44,17 +48,27 @@ console.log(
     `bus.point API lista: ${network.info.routes} rutas, ${network.info.stops} paradas`,
     `Simulación: un bus cada ${config.simulation.spacingM} m a ${config.simulation.speedKmh} km/h`,
     `Lugares: ${places.knownPlaceCount} conocidos · OpenStreetMap ${config.nominatimEnabled ? 'activado' : 'desactivado'}`,
-    ...urls.map((url) => `  ${url}/demo  (mapa)  ·  ${url}/docs  (API)`),
+    ...(hasWebApp ? [`App web servida desde ${config.webDistDir}`] : []),
+    ...urls.map(
+      (url) =>
+        `  ${hasWebApp ? `${url}  (app)  ·  ` : ''}${url}/demo  (mapa)  ·  ${url}/docs  (API)`
+    ),
     `WebSocket: ws://<servidor>:${config.port}/tiempo-real`,
     '',
   ].join('\n')
 );
 
+let shuttingDown = false;
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => {
-    void app.close().then(() => {
-      geocodeCache.close();
-      process.exit(0);
-    });
+    if (shuttingDown) return;
+    shuttingDown = true;
+    void app
+      .close()
+      .catch(() => {})
+      .finally(() => {
+        geocodeCache.close();
+        process.exit(0);
+      });
   });
 }

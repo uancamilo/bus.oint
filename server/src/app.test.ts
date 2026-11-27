@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { buildApp } from './app.ts';
@@ -143,5 +146,87 @@ describe('GET /demo', () => {
     const root = await app.inject({ method: 'GET', url: '/' });
     assert.equal(root.statusCode, 302);
     assert.equal(root.headers.location, '/demo');
+  });
+});
+
+describe('App web (SPA) con webDistDir', () => {
+  let tempDistDir: string;
+  let spaApp: Awaited<ReturnType<typeof buildApp>>;
+
+  before(async () => {
+    tempDistDir = await mkdtemp(path.join(tmpdir(), 'bus-point-dist-'));
+    await mkdir(path.join(tempDistDir, '_expo/static/js/web'), { recursive: true });
+    await writeFile(
+      path.join(tempDistDir, 'index.html'),
+      '<!doctype html><html><body>bus.point-spa</body></html>',
+      'utf8'
+    );
+    await writeFile(
+      path.join(tempDistDir, '_expo/static/js/web/entry-abc123.js'),
+      'console.log("ok");',
+      'utf8'
+    );
+    spaApp = await buildApp({ network, webDistDir: tempDistDir });
+    await spaApp.ready();
+  });
+
+  after(async () => {
+    await spaApp.close();
+    await rm(tempDistDir, { recursive: true, force: true });
+  });
+
+  it('sirve index.html en / y en cualquier ruta de la app con Accept: text/html', async () => {
+    const root = await spaApp.inject({
+      method: 'GET',
+      url: '/',
+      headers: { accept: 'text/html' },
+    });
+    assert.equal(root.statusCode, 200);
+    assert.match(root.body, /bus\.point-spa/);
+    assert.equal(root.headers['cache-control'], 'no-cache');
+
+    const nested = await spaApp.inject({
+      method: 'GET',
+      url: '/cualquier/ruta',
+      headers: { accept: 'text/html,application/xhtml+xml' },
+    });
+    assert.equal(nested.statusCode, 200);
+    assert.match(nested.body, /bus\.point-spa/);
+    assert.equal(nested.headers['cache-control'], 'no-cache');
+  });
+
+  it('pone caché inmutable a los archivos en _expo/static/', async () => {
+    const asset = await spaApp.inject({
+      method: 'GET',
+      url: '/_expo/static/js/web/entry-abc123.js',
+    });
+    assert.equal(asset.statusCode, 200);
+    assert.equal(asset.headers['cache-control'], 'public, max-age=31536000, immutable');
+  });
+
+  it('mantiene el 404 JSON para la API y peticiones no HTML', async () => {
+    const missingRoute = await spaApp.inject({
+      method: 'GET',
+      url: '/rutas/no-existe',
+      headers: { accept: 'text/html' },
+    });
+    assert.equal(missingRoute.statusCode, 404);
+    assert.equal(missingRoute.json<{ error: string }>().error, 'not_found');
+
+    const unknownApiSubpath = await spaApp.inject({
+      method: 'GET',
+      url: '/rutas/a/b/c',
+      headers: { accept: 'text/html' },
+    });
+    assert.equal(unknownApiSubpath.statusCode, 404);
+    assert.equal(unknownApiSubpath.json<{ error: string }>().error, 'not_found');
+
+    const nonHtml = await spaApp.inject({
+      method: 'GET',
+      url: '/cualquier/ruta',
+      headers: { accept: 'application/json' },
+    });
+    assert.equal(nonHtml.statusCode, 404);
+    assert.equal(nonHtml.json<{ error: string }>().error, 'not_found');
   });
 });
