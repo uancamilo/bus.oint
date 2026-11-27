@@ -89,7 +89,7 @@ Expo resuelve `bus-map.web.tsx` en web y `bus-map.tsx` en iOS y Android. Las dos
 
 - TypeScript estricto, sin `any`.
 - Componentes funcionales y `StyleSheet.create`.
-- No agregues dependencias nuevas: todo lo necesario se instaló en la fase 0.
+- No agregues dependencias nuevas: todo lo necesario se instaló en la fase 0 y en su corrección. Los íconos salen de `@expo/vector-icons`.
 - **Rendimiento:** con 5 rutas seguidas pueden ser decenas de marcadores actualizándose cada segundo. Usa `key={bus.id}` estable y no vuelvas a renderizar los trazados en cada actualización de buses.
 - Áreas táctiles de al menos 44 × 44 y textos legibles a 375 px de ancho.
 

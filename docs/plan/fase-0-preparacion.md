@@ -21,7 +21,8 @@
    - `react-native-maps` (la doc del SDK 58 recomienda la 1.29.11) es el mapa en iOS y Android.
    - `leaflet` y `react-leaflet` son el mapa en web.
    - `expo-location` da la ubicación del usuario, también en web.
-   - **No instales** `lucide-react-native` ni otras librerías de `PaoloFront`: `@expo/vector-icons` ya viene con Expo.
+   - **No instales** `lucide-react-native` ni otras librerías de `PaoloFront`.
+   - *Corrección posterior:* en Expo 58, `@expo/vector-icons` ya no viene incluido; se instala en el commit de correcciones (ver `auditorias/fase-0.md`).
 
 3. **Ajustar `app.json`:**
    - `web.output`: cambiar `"static"` por `"single"`. La app se sirve como una página única (SPA) desde el backend, y Leaflet necesita `window`, así que no puede renderizarse en el servidor.
