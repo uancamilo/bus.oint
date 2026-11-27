@@ -1,3 +1,5 @@
+import { AppState, type AppStateStatus } from 'react-native';
+
 import { REALTIME_URL } from '@/api/config';
 import type {
   BusState,
@@ -10,6 +12,8 @@ import type {
 const INITIAL_RECONNECT_DELAY_MS = 1_000;
 const MAX_RECONNECT_DELAY_MS = 15_000;
 const DEFAULT_MAX_ROUTES = 20;
+const DEFAULT_TICK_MS = 1_000;
+const MIN_STALE_TIMEOUT_MS = 10_000;
 
 export interface RealtimeConnectionOptions {
   url?: string;
@@ -128,9 +132,14 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
   let status: RealtimeStatus = 'connecting';
   let reconnectAttempt = 0;
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let watchdogTimer: ReturnType<typeof setTimeout> | null = null;
   let maxRoutes = DEFAULT_MAX_ROUTES;
+  let tickMs = DEFAULT_TICK_MS;
+  let lastMessageAt = 0;
   let desiredRouteIds: string[] = [];
   let receivedWelcome = false;
+
+  const getStaleLimitMs = (): number => Math.max(MIN_STALE_TIMEOUT_MS, 5 * tickMs);
 
   const setStatus = (next: RealtimeStatus): void => {
     if (status === next) {
@@ -147,6 +156,47 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
     }
   };
 
+  const clearWatchdogTimer = (): void => {
+    if (watchdogTimer !== null) {
+      clearTimeout(watchdogTimer);
+      watchdogTimer = null;
+    }
+  };
+
+  const detachAndCloseSocket = (): void => {
+    if (!socket) {
+      return;
+    }
+    const current = socket;
+    socket = null;
+    current.onopen = null;
+    current.onmessage = null;
+    current.onerror = null;
+    current.onclose = null;
+    if (current.readyState === WebSocket.CONNECTING || current.readyState === WebSocket.OPEN) {
+      try {
+        current.close();
+      } catch {
+        // Ignorar errores al cerrar una conexión potencialmente muerta.
+      }
+    }
+  };
+
+  const resetWatchdog = (): void => {
+    clearWatchdogTimer();
+    if (closed || !socket || desiredRouteIds.length === 0) {
+      return;
+    }
+    watchdogTimer = setTimeout(() => {
+      watchdogTimer = null;
+      if (closed || desiredRouteIds.length === 0) {
+        return;
+      }
+      detachAndCloseSocket();
+      scheduleReconnect();
+    }, getStaleLimitMs());
+  };
+
   const sendSubscribe = (): void => {
     if (!socket || socket.readyState !== WebSocket.OPEN) {
       return;
@@ -156,12 +206,19 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
       routeIds: desiredRouteIds.slice(0, maxRoutes),
     };
     socket.send(JSON.stringify(payload));
+    if (payload.routeIds.length > 0) {
+      lastMessageAt = Date.now();
+      resetWatchdog();
+    } else {
+      clearWatchdogTimer();
+    }
   };
 
   const scheduleReconnect = (): void => {
     if (closed || reconnectTimer !== null) {
       return;
     }
+    clearWatchdogTimer();
     setStatus('reconnecting');
     const delayMs = Math.min(
       INITIAL_RECONNECT_DELAY_MS * 2 ** reconnectAttempt,
@@ -178,6 +235,7 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
     if (closed) {
       return;
     }
+    clearWatchdogTimer();
     receivedWelcome = false;
 
     let ws: WebSocket;
@@ -189,13 +247,18 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
     }
 
     socket = ws;
+    if (desiredRouteIds.length > 0) {
+      resetWatchdog();
+    }
 
     ws.onopen = () => {
       if (closed || socket !== ws) {
         return;
       }
-      reconnectAttempt = 0;
       setStatus('open');
+      if (desiredRouteIds.length > 0) {
+        resetWatchdog();
+      }
     };
 
     ws.onmessage = (event) => {
@@ -207,8 +270,17 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
         return;
       }
 
+      lastMessageAt = Date.now();
+      if (desiredRouteIds.length > 0) {
+        resetWatchdog();
+      }
+
       if (message.type === 'welcome') {
         receivedWelcome = true;
+        reconnectAttempt = 0;
+        if (Number.isFinite(message.tickMs) && message.tickMs > 0) {
+          tickMs = message.tickMs;
+        }
         if (Number.isInteger(message.maxRoutes) && message.maxRoutes > 0) {
           maxRoutes = message.maxRoutes;
         }
@@ -236,11 +308,28 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
       if (socket === ws) {
         socket = null;
       }
+      clearWatchdogTimer();
       if (!closed) {
         scheduleReconnect();
       }
     };
   };
+
+  const handleAppStateChange = (nextState: AppStateStatus): void => {
+    if (closed || nextState !== 'active' || desiredRouteIds.length === 0) {
+      return;
+    }
+    const isStale = lastMessageAt === 0 || Date.now() - lastMessageAt > getStaleLimitMs();
+    if (isStale) {
+      clearReconnectTimer();
+      clearWatchdogTimer();
+      detachAndCloseSocket();
+      setStatus('reconnecting');
+      connect();
+    }
+  };
+
+  const appStateSubscription = AppState.addEventListener('change', handleAppStateChange);
 
   options.onStatus?.('connecting');
   connect();
@@ -251,6 +340,9 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
         return;
       }
       desiredRouteIds = Array.from(new Set(routeIds));
+      if (desiredRouteIds.length === 0) {
+        clearWatchdogTimer();
+      }
       if (socket && socket.readyState === WebSocket.OPEN && receivedWelcome) {
         sendSubscribe();
       }
@@ -261,17 +353,10 @@ export function createRealtimeConnection(options: RealtimeConnectionOptions): Re
         return;
       }
       closed = true;
+      appStateSubscription.remove();
       clearReconnectTimer();
-      if (socket) {
-        socket.onopen = null;
-        socket.onmessage = null;
-        socket.onerror = null;
-        socket.onclose = null;
-        if (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN) {
-          socket.close();
-        }
-        socket = null;
-      }
+      clearWatchdogTimer();
+      detachAndCloseSocket();
       setStatus('closed');
     },
   };
