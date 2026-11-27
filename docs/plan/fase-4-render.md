@@ -51,6 +51,7 @@ Claude los comprueba en la auditoría:
 - [ ] El navegador pide la ubicación y, al aceptar, el mapa la muestra (en HTTPS funciona).
 - [ ] Los buses se mueven (`wss://` funciona a través de Render).
 - [ ] Con el servicio dormido, la primera visita despierta el servicio en menos de 2 minutos.
+- [ ] Con una sola pestaña abierta y sin otro tráfico, el servicio no se duerme en 20 minutos (se revisa en **Events** del servicio en Render).
 - [ ] El bundle de la app llega comprimido (`content-encoding: br` o `gzip`). Sin comprimir pesa 1,1 MB; con gzip, unos 300 KB. Render comprime en su borde, pero hay que confirmarlo; si no lo hace, se generan archivos precomprimidos en la imagen.
 - [ ] El QR abre la URL correcta.
 - [ ] `docs/presentacion.md` existe y está completo.

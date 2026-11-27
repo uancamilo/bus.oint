@@ -71,7 +71,8 @@ Antigravity corrige los hallazgos en un commit `fix(...)` y la fase se vuelve a 
 
 | Riesgo | Mitigación |
 | --- | --- |
-| Render se duerme tras 15 min sin tráfico (despertar tarda ~1 min) | Abrir la URL 10 min antes de presentar y dejar una pestaña abierta: los mensajes del WebSocket cuentan como tráfico |
+| Render se duerme tras 15 min sin tráfico entrante (despertar tarda 1 a 2 min) | Abrir la URL 10 min antes de presentar y dejar una pestaña abierta. Solo cuentan los mensajes que llegan al servidor, así que la app reenvía su suscripción cada 5 min (auditoría de la fase 4, parte A) |
+| Cada push a `juan_camilo` redespliega y reinicia el servicio | No hacer push el día de la presentación |
 | 0.1 CPU puede volver lento el arranque | La red (`network.json`) se genera al construir la imagen, no al arrancar. Se audita con `docker run --cpus=0.1 --memory=512m` |
 | Disco efímero: la caché de búsquedas se pierde al reiniciar | Los 74 lugares conocidos funcionan sin internet. Ensayar las búsquedas externas el mismo día |
 | OpenStreetMap (Nominatim) limita las consultas si muchos buscan a la vez | El backend ya cae a los resultados locales |
