@@ -1,7 +1,7 @@
 {
   "expo": {
-    "name": "bus.oint",
-    "slug": "bus.oint",
+    "name": "bus.point",
+    "slug": "bus-point",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -38,7 +38,8 @@
         {
           "locationWhenInUsePermission": "bus.point usa tu ubicación para mostrarte los buses y las paradas cercanas."
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true,
