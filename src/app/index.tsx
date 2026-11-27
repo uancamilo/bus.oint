@@ -16,15 +16,20 @@ import {
   type FollowedRouteChip,
 } from '@/components/features/search/floating-search';
 import {
-  getRouteColor,
   MAX_FOLLOWED_ROUTES,
   MEDELLIN_CENTER,
   MEDELLIN_INITIAL_ZOOM,
+  pickNextRouteColor,
 } from '@/constants/map';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useLiveBuses } from '@/hooks/use-live-buses';
 import { useUserLocation } from '@/hooks/use-user-location';
 import type { BusState, RouteDetail, RouteSummary } from '@/types/api';
+
+interface FollowedRouteEntry {
+  id: string;
+  color: string;
+}
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -37,7 +42,18 @@ export default function HomeScreen() {
   const [routesError, setRoutesError] = useState<string | null>(null);
   const [reloadCount, setReloadCount] = useState(0);
 
-  const [followedRouteIds, setFollowedRouteIds] = useState<string[]>([]);
+  const [followedEntries, setFollowedEntries] = useState<FollowedRouteEntry[]>([]);
+  const followedRouteIds = useMemo(
+    () => followedEntries.map((entry) => entry.id),
+    [followedEntries]
+  );
+  const followedColorById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const entry of followedEntries) {
+      map.set(entry.id, entry.color);
+    }
+    return map;
+  }, [followedEntries]);
   const [routeDetailsById, setRouteDetailsById] = useState<Record<string, RouteDetail>>({});
   const [selectedBusId, setSelectedBusId] = useState<string | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
@@ -148,11 +164,12 @@ export default function HomeScreen() {
 
   const handleAddRoute = useCallback(
     (route: RouteSummary) => {
-      setFollowedRouteIds((prev) => {
-        if (prev.includes(route.id) || prev.length >= MAX_FOLLOWED_ROUTES) {
+      setFollowedEntries((prev) => {
+        if (prev.some((entry) => entry.id === route.id) || prev.length >= MAX_FOLLOWED_ROUTES) {
           return prev;
         }
-        return [...prev, route.id];
+        const usedColors = new Set(prev.map((entry) => entry.color));
+        return [...prev, { id: route.id, color: pickNextRouteColor(usedColors) }];
       });
       ensureRouteDetail(route.id, !isFollowing);
     },
@@ -161,7 +178,7 @@ export default function HomeScreen() {
 
   const handleRemoveRoute = useCallback(
     (routeId: string) => {
-      setFollowedRouteIds((prev) => prev.filter((id) => id !== routeId));
+      setFollowedEntries((prev) => prev.filter((entry) => entry.id !== routeId));
       if (selectedBusId) {
         const currentSelected = Object.values(busesByRoute)
           .flat()
@@ -200,14 +217,14 @@ export default function HomeScreen() {
 
   const followedChips: FollowedRouteChip[] = useMemo(() => {
     const chips: FollowedRouteChip[] = [];
-    for (const id of followedRouteIds) {
-      const route = routesById.get(id);
+    for (const entry of followedEntries) {
+      const route = routesById.get(entry.id);
       if (route) {
-        chips.push({ route, color: getRouteColor(route.id) });
+        chips.push({ route, color: entry.color });
       }
     }
     return chips;
-  }, [followedRouteIds, routesById]);
+  }, [followedEntries, routesById]);
 
   const mapRoutes: FollowedRouteMapItem[] = useMemo(
     () =>
@@ -239,7 +256,9 @@ export default function HomeScreen() {
 
   const selectedRoute = selectedBus ? (routesById.get(selectedBus.routeId) ?? null) : null;
   const selectedRouteDetail = selectedBus ? (routeDetailsById[selectedBus.routeId] ?? null) : null;
-  const selectedBusColor = selectedBus ? getRouteColor(selectedBus.routeId) : null;
+  const selectedBusColor = selectedBus
+    ? (followedColorById.get(selectedBus.routeId) ?? null)
+    : null;
 
   const selectedBusStops = useMemo(() => {
     if (!selectedRouteDetail || !selectedBus) {

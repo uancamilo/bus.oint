@@ -57,10 +57,13 @@ export function FloatingSearch({
   const insets = useSafeAreaInsets();
   const [searchTerm, setSearchTerm] = useState('');
 
-  const followedIdSet = useMemo(
-    () => new Set(followedRoutes.map((item) => item.route.id)),
-    [followedRoutes]
-  );
+  const followedColorById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of followedRoutes) {
+      map.set(item.route.id, item.color);
+    }
+    return map;
+  }, [followedRoutes]);
 
   const isMaxReached = followedRoutes.length >= MAX_FOLLOWED_ROUTES;
 
@@ -101,7 +104,7 @@ export function FloatingSearch({
   };
 
   const handlePickRoute = (route: RouteSummary): void => {
-    if (followedIdSet.has(route.id)) {
+    if (followedColorById.has(route.id)) {
       onRemoveRoute(route.id);
       setSearchTerm('');
       return;
@@ -309,9 +312,10 @@ export function FloatingSearch({
               showsVerticalScrollIndicator
             >
               {filteredRoutes.map((route) => {
-                const isFollowed = followedIdSet.has(route.id);
+                const followedColor = followedColorById.get(route.id);
+                const isFollowed = followedColor !== undefined;
                 const disabled = !isFollowed && isMaxReached;
-                const color = getRouteColor(route.id);
+                const color = followedColor ?? getRouteColor(route.id);
 
                 return (
                   <Pressable

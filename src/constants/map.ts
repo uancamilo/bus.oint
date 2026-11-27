@@ -52,6 +52,16 @@ export function getRouteColor(routeId: string): string {
   return ROUTE_PALETTE[index] ?? ROUTE_PALETTE[0];
 }
 
+/** Devuelve el primer color de la paleta que no esté usado por otra ruta seguida. */
+export function pickNextRouteColor(usedColors: ReadonlySet<string>): string {
+  for (const color of ROUTE_PALETTE) {
+    if (!usedColors.has(color)) {
+      return color;
+    }
+  }
+  return ROUTE_PALETTE[0];
+}
+
 export const UBER_MAP_STYLE: MapStyleElement[] = [
   { elementType: 'geometry', stylers: [{ color: '#f5f5f5' }] },
   { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
