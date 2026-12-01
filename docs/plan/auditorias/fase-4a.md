@@ -8,6 +8,7 @@
 - **Veredicto:**
   - Correcciones de la Fase 3: ✅ **aprobadas**.
   - Fase 4, parte A: ✅ **aprobada con correcciones**. Hay dos correcciones importantes (H1 y H2), y las dos afectan el día de la presentación. Se hacen antes de la parte B (push y despliegue).
+  - Correcciones (`a62ae2b`): ✅ **aprobadas** el 2026-11-27. Se puede hacer la parte B. Ver la sección final.
 
 ## Correcciones de la Fase 3
 
@@ -107,3 +108,20 @@ Verificación:
 - Se cumple el criterio de aceptación de H1 en el navegador.
 
 No hagas push ni la parte B: el despliegue lo hacen Juan Camilo y Claude cuando esta corrección esté aprobada.
+
+## Revisión de las correcciones (`a62ae2b`)
+
+- **Commit auditado:** `a62ae2b fix(deploy): correcciones de la auditoría de la fase 4 (parte A)`
+- **Veredicto:** ✅ **aprobadas**. Se puede hacer la parte B.
+
+| Corrección | Resultado |
+| --- | --- |
+| H1: reenvío de la suscripción | ✅ Probado con el intervalo real de 5 minutos, en la imagen Docker reconstruida. Una pestaña que seguía la ruta 190 reenvió `{"type":"subscribe","routeIds":["90282"]}` a los 301 s. Otra pestaña sin rutas reenvió `{"type":"subscribe","routeIds":[]}` a los 301 s. Las dos siguieron conectadas, y los buses siguieron llegando |
+| H1: el reenvío no oculta conexiones muertas | ✅ Revisado en el código. El reenvío no reinicia el reloj del watchdog (`sendSubscribe(false)`), y el temporizador se limpia al cerrar, al reconectar y en `close()` |
+| H1: guía | ✅ Explica el reenvío cada 5 minutos y avisa que no se haga push el día de la presentación |
+| H2: plan B | ✅ Docker como opción recomendada, con `ipconfig getifaddr en0`. Sin Docker, `EXPO_NO_DOTENV=1`, que en la auditoría dejó el bundle sin `localhost:3000`. Incluye la nota sobre la ubicación en `http://` y el ensayo del día anterior |
+| H3: Prettier | ✅ `npx prettier --check docs/presentacion.md README.md` pasa |
+| `npx expo lint`, `npx tsc --noEmit`, `npm run format:check`, `docker build` | ✅ |
+| Arranque con 0.1 CPU y 512 MB | ✅ `/health` en 36 s, 86 MiB |
+
+**Nota:** `node scripts/qr.mjs http://<IP>:3000`, el QR rápido del plan B, sobrescribe `docs/qr-bus-point.png`. Si se usa, después de la presentación se recupera el QR de Render con `git checkout docs/qr-bus-point.png`.
