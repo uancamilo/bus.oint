@@ -4,7 +4,7 @@ services:
     runtime: docker
     plan: free
     region: virginia
-    branch: juan_camilo
+    branch: main
     healthCheckPath: /health
     envVars:
       - key: LOG_LEVEL

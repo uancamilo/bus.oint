@@ -16,7 +16,7 @@
 2. **La web es el canal principal.** Según la documentación de Expo, la app Expo Go de la App Store llega solo hasta el SDK 54, así que un iPhone no puede abrir este proyecto con Expo Go. La versión web funciona en cualquier celular con navegador.
 3. **Una sola URL.** El backend de `server/` sirve también la versión web de la app. API, WebSocket, `/demo` y `/docs` quedan en el mismo dominio: sin problemas de CORS y con `wss://` automático.
 4. **Hosting gratuito: Render, plan `free`.** Da 0.1 CPU y 512 MB de RAM, acepta WebSocket y tiene disco efímero. Se duerme tras 15 minutos sin tráfico y tarda cerca de un minuto en despertar. Medido en local: el backend usa unos 185 MB de RAM y planifica un viaje en menos de 30 ms.
-5. **Se trabaja directamente en la rama `juan_camilo`, con un commit por fase.**
+5. **Se trabaja directamente en la rama `juan_camilo`, con un commit por fase.** `main` es la rama publicada: Render despliega desde ella, y `juan_camilo` llega a `main` con un pull request (decidido el 2026-12-01).
 
 ## Arquitectura del despliegue
 
@@ -72,7 +72,7 @@ Antigravity corrige los hallazgos en un commit `fix(...)` y la fase se vuelve a 
 | Riesgo | Mitigación |
 | --- | --- |
 | Render se duerme tras 15 min sin tráfico entrante (despertar tarda 1 a 2 min) | Abrir la URL 10 min antes de presentar y dejar una pestaña abierta. Solo cuentan los mensajes que llegan al servidor, así que la app reenvía su suscripción cada 5 min (auditoría de la fase 4, parte A) |
-| Cada push a `juan_camilo` redespliega y reinicia el servicio | No hacer push el día de la presentación |
+| Cada push a `main` redespliega y reinicia el servicio | No hacer push a `main` ni fusionar pull requests el día de la presentación. Los push a `juan_camilo` no despliegan |
 | 0.1 CPU puede volver lento el arranque | La red (`network.json`) se genera al construir la imagen, no al arrancar. Se audita con `docker run --cpus=0.1 --memory=512m` |
 | Disco efímero: la caché de búsquedas se pierde al reiniciar | Los 74 lugares conocidos funcionan sin internet. Ensayar las búsquedas externas el mismo día |
 | OpenStreetMap (Nominatim) limita las consultas si muchos buscan a la vez | El backend ya cae a los resultados locales |

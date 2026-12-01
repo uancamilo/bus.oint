@@ -16,7 +16,7 @@ Esta fase la hacen dos personas: Antigravity escribe los archivos, y Juan Camilo
        runtime: docker
        plan: free
        region: virginia
-       branch: juan_camilo
+       branch: main
        healthCheckPath: /health
        envVars:
          - key: LOG_LEVEL
@@ -36,11 +36,11 @@ Esta fase la hacen dos personas: Antigravity escribe los archivos, y Juan Camilo
 
 ## Parte B: Juan Camilo (con Claude)
 
-1. Hacer push de `juan_camilo`.
+1. Fusionar `juan_camilo` en `main` con un pull request. Render despliega desde `main` (decidido el 2026-12-01).
 2. Crear una cuenta en Render con GitHub (plan gratuito).
 3. **New → Blueprint**, elegir el repositorio `uancamilo/bus.oint` y aplicar `render.yaml`.
 4. Esperar el primer despliegue y abrir la URL.
-5. Completar `<URL>` en el README, generar el QR (`node scripts/qr.mjs <URL>`) y hacer commit.
+5. Completar `<URL>` en el README, generar el QR (`node scripts/qr.mjs <URL>`), hacer commit en `juan_camilo` y pasarlo a `main` con un pull request.
 
 ## Criterios de aceptación
 

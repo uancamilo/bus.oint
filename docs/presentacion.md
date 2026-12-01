@@ -6,7 +6,7 @@ Guía operativa para presentar el prototipo en vivo desde los celulares de los a
 
 ## 1. Antes de empezar (10 minutos antes)
 
-1. **No hacer push a `juan_camilo` el día de la presentación:** el Blueprint de Render despliega automáticamente en cada commit, lo que reconstruye y reinicia el servicio en medio de la demo.
+1. **No hacer push a `main` ni fusionar pull requests en `main` el día de la presentación:** el Blueprint de Render despliega automáticamente en cada commit, lo que reconstruye y reinicia el servicio en medio de la demo.
 2. **Despertar el servicio en Render:** abre la URL publicada en el computador del proyector (`https://<servicio>.onrender.com`).
    - En el plan gratuito de Render el servicio se duerme tras 15 minutos sin tráfico entrante.
    - El primer arranque puede tardar **1 a 2 minutos** (Render levanta la instancia y el servidor tarda unos ~40 s en iniciar con 0.1 CPU).

@@ -56,7 +56,7 @@ Abre `http://localhost:3000` (app web), `http://localhost:3000/demo` y `http://l
 El repositorio incluye el Blueprint [`render.yaml`](render.yaml), configurado con el [`Dockerfile`](Dockerfile) multi-etapa (plan `free`, región `virginia`, health check en `/health`).
 
 1. En Render, elige **New → Blueprint** y conecta este repositorio.
-2. Aplica `render.yaml` para desplegar la rama `juan_camilo`.
+2. Aplica `render.yaml` para desplegar la rama `main`. Cada push a `main` redespliega el servicio; el trabajo en curso va en `juan_camilo` y llega a `main` con un pull request.
 3. Cuando termine el despliegue, actualiza `<URL>` en este README y genera el código QR para la presentación:
 
 ```bash
