@@ -31,6 +31,7 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript
@@ -41,3 +42,9 @@ example
 # generated native folders
 /ios
 /android
+
+# backend: datos procesados (se regeneran con `cd server && npm run data:build`)
+/data/processed/
+
+# backend: base SQLite local (caché de búsquedas)
+/server/var/

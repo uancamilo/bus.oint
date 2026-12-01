@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: bus-point
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: main
+    healthCheckPath: /health
+    envVars:
+      - key: LOG_LEVEL
+        value: warn
